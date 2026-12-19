@@ -47,14 +47,39 @@ jobs:
       - name: Sync web files
         run: npx cap sync android
 
-      - name: Build APK
+      - name: Use Google mirror for Maven Central
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/init.gradle <<'EOF'
+          allprojects {
+            buildscript {
+              repositories {
+                maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+              }
+            }
+            repositories {
+              maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+            }
+          }
+          EOF
+          cat ~/.gradle/init.gradle
+
+      - name: Build APK (with retries)
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          for i in 1 2 3 4; do
+            echo "Build attempt $i"
+            if ./gradlew assembleDebug --no-daemon; then
+              exit 0
+            fi
+            echo "Attempt $i failed, waiting before retry..."
+            sleep 40
+          done
+          exit 1
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Eng-Rani-FX-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk 
