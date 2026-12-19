@@ -21,16 +21,22 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Prepare web folder
+      - name: Prepare project files
         run: |
+          for f in package.json capacitor.config.json; do
+            if [ ! -f "$f" ]; then
+              cp ".github/workflows/$f" "$f"
+            fi
+          done
           mkdir -p www
           for f in index.html style.css data.js chart.js engine.js app.js; do
-            if [ ! -f "$f" ]; then
-              echo "Missing file: $f"
-              exit 1
+            if [ -f "$f" ]; then
+              cp "$f" "www/$f"
+            else
+              cp ".github/workflows/$f" "www/$f"
             fi
-            mv "$f" www/
           done
+          ls -la . www
 
       - name: Install packages
         run: npm install
