@@ -209,6 +209,7 @@ const RChart = (function () {
     ctx.lineWidth = 1;
     ctx.strokeStyle = COL.grid;
     const gridLabels = [];
+    const chips = [];
     for (let p = Math.ceil(mn / gs) * gs; p <= mx; p += gs) {
       const y = Math.round(Y(p)) + 0.5;
       ctx.beginPath(); ctx.moveTo(pl, y); ctx.lineTo(pr, y); ctx.stroke();
@@ -245,7 +246,9 @@ const RChart = (function () {
         ctx.fillStyle = o.c;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillText(o.label, Math.max(x0, pl) + 5, yA + 3);
+        String(o.label).split('\n').forEach((ln, li) => {
+          ctx.fillText(ln, Math.max(x0, pl) + 5, yA + 3 + li * 13);
+        });
       }
     };
     layers.liq.concat(layers.trade).forEach(o => { if (o.k === 'box') drawBox(o); });
@@ -295,6 +298,7 @@ const RChart = (function () {
       ctx.setLineDash(o.solid ? [] : [7, 4]);
       ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(pr, y); ctx.stroke();
       ctx.setLineDash([]);
+      if (o.tag) chips.push({ y: Y(o.p), c: o.c, p: o.p });
       if (o.label) {
         ctx.font = 'bold 11px sans-serif';
         ctx.textAlign = 'right';
@@ -377,6 +381,17 @@ const RChart = (function () {
     ctx.textBaseline = 'middle';
     gridLabels.forEach(g => {
       if (g[1] > pt && g[1] < pb) ctx.fillText(g[0].toFixed(dec), pr + 5, g[1]);
+    });
+
+    chips.forEach(ch => {
+      if (ch.y < pt - 6 || ch.y > pb + 6) return;
+      ctx.fillStyle = ch.c;
+      ctx.fillRect(pr + 1, ch.y - 8, AX - 1, 16);
+      ctx.fillStyle = '#000';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ch.p.toFixed(2), pr + 4, ch.y);
     });
 
     ctx.textAlign = 'center';

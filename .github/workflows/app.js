@@ -23,10 +23,10 @@
     full: 'تحليل متوازن: الاتجاه من EMA والقمم والقيعان، والدخول عند تصحيح السعر لمنطقة EMA20 و EMA50. إذا السوق عرضي بيعطي أمر معلق عند أقرب سيولة.',
     scalp: 'مضاربة سريعة: وقف وأهداف قريبة. الأنسب على M1 و M5.',
     daily: 'تداول يومي: وقف وأهداف بحجم حركة اليوم (من ATR اليومي). الأنسب على M15 و M30.',
-    swing: 'سوينغ: وقف أوسع وأهداف أبعد. الأنسب على H1.',
+    swing: 'سوينغ: وقف أوسع وأهداف أبعد. الأنسب على H1 و H4.',
     reversal: 'يدوّر على سعر ممتد بعيد عن المتوسط عند قمة أو قاع سابق، ويعطي توصية عكس الاتجاه، ويرسم مناطق الانعكاس.',
     liquidity: 'يدوّر على سحب سيولة (كسر وهمي لقمة أو قاع) أو اختراق بشمعة قوية، ويدخل عند إعادة الاختبار.',
-    roky: 'نسخة مبدئية من مدرسة ROKY: اتجاه واضح + تصحيح لمنطقة EMA + تأكيد (شمعة رفض أو سحب سيولة) + نسبة ربح/خسارة معقولة.'
+    roky: 'نسخة مبدئية من مدرسة ROKY: اتجاه واضح + تصحيح لمنطقة EMA + تأكيد (شمعة رفض أو سحب سيولة) + نسبة ربح/خسارة معقولة. هي نفسها زر الدخول الذهبي.'
   };
 
   const TOOL_HINT = {
@@ -37,7 +37,7 @@
   };
 
   /* ===== الإعدادات ===== */
-  const S = { src: 'yahoo', every: 15, ema: true, drawRec: true };
+  const S = { src: 'yahoo', every: 15, ema: true, drawRec: true, alerts: true };
   try {
     const s = JSON.parse(localStorage.getItem('rani_settings') || '{}');
     Object.keys(S).forEach(k => { if (s[k] !== undefined) S[k] = s[k]; });
@@ -50,6 +50,7 @@
   let candles = [];
   let liqOn = false;
   let lastRes = null;
+  let sigRes = null;
   let sheetRes = null;
   let pillRec = null;
   let log = [];
@@ -64,26 +65,55 @@
     try { localStorage.setItem('rani_log', JSON.stringify(log.slice(0, 50))); } catch (e) {}
   }
 
-  /* ===== رسالة صغيرة ===== */
+  /* ===== رسالة صغيرة + تنبيه صوتي ===== */
   let toastTimer = 0;
   function toast(msg) {
     const t = $('toast');
     t.textContent = msg;
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
   }
 
-  /* ===== التبويبات ===== */
-  document.querySelectorAll('.tab').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-      btn.classList.add('active');
-      $(btn.dataset.view).classList.add('active');
-      if (btn.dataset.view === 'viewChart') RChart.resize();
-    });
-  });
+  function beep() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const a = new AC();
+      const o = a.createOscillator();
+      const g = a.createGain();
+      o.frequency.value = 880;
+      g.gain.value = 0.15;
+      o.connect(g);
+      g.connect(a.destination);
+      o.start();
+      setTimeout(() => { try { o.stop(); a.close(); } catch (e) {} }, 400);
+    } catch (e) {}
+  }
+
+  function alertNow(msg, force) {
+    toast('🔔 ' + msg);
+    if (S.alerts || force) {
+      beep();
+      try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+    }
+  }
+
+  function updateBell() {
+    $('bellDot').classList.toggle('on', !!S.alerts);
+  }
+
+  /* ===== التنقل بين الشاشات ===== */
+  function showView(id) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    $(id).classList.add('active');
+    $('navHome').classList.toggle('on', id === 'viewChart');
+    $('navSignals').classList.toggle('on', id === 'viewMonitor');
+    if (id === 'viewChart') RChart.resize();
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+  $('navHome').addEventListener('click', () => showView('viewChart'));
+  $('navSignals').addEventListener('click', () => showView('viewMonitor'));
 
   /* ===== تحديث الواجهة بعد وصول بيانات ===== */
   function updateHeader() {
@@ -95,8 +125,10 @@
     if (ds && ds.prevClose) {
       const d = last.c - ds.prevClose;
       const p = d / ds.prevClose * 100;
-      ch.textContent = (d >= 0 ? '+' : '') + f(d) + ' (' + (d >= 0 ? '+' : '') + p.toFixed(2) + '%)';
+      ch.textContent = (d >= 0 ? '+' : '') + f(d) + ' (' + (d >= 0 ? '+' : '') + p.toFixed(2) + '%) ' + (d >= 0 ? '▲' : '▼');
       ch.className = d >= 0 ? 'up' : 'down';
+      $('dayHigh').textContent = f(Math.max(ds.todayHigh, last.c));
+      $('dayLow').textContent = f(Math.min(ds.todayLow, last.c));
     } else {
       ch.textContent = '--';
       ch.className = '';
@@ -153,17 +185,73 @@
     el.className = p.cls;
   }
 
+  /* ===== بطاقة الإشارة ===== */
+  function showSig(res) {
+    sigRes = res;
+    if (!res || res.side === 'wait') {
+      $('sigFull').classList.add('hidden');
+      $('sigEmpty').classList.remove('hidden');
+      $('sigEmpty').textContent = res
+        ? 'لا توصية حالياً (' + res.modeLabel + ' · ' + res.tf + '): ' + res.reasons[res.reasons.length - 1]
+        : 'اضغط على أحد أزرار التحليل أو الزر الذهبي بالأسفل لتظهر التوصية هنا.';
+      return;
+    }
+    const buy = res.side === 'buy';
+    $('sigEmpty').classList.add('hidden');
+    $('sigFull').classList.remove('hidden');
+    const col = res.grade === 'A' ? '#00e676' : (res.grade === 'B' ? '#f5c542' : '#ff7043');
+    $('sigGauge').style.background = 'conic-gradient(' + col + ' ' + Math.round(res.gradeScore * 3.6) + 'deg, #222 0deg)';
+    $('sigScore').textContent = res.gradeScore + '%';
+    $('sigBadge').textContent = buy ? 'إشارة شراء' : 'إشارة بيع';
+    $('sigBadge').className = 'sigBadge ' + (buy ? 'buy' : 'sell');
+    $('sigConf').textContent = 'ثقة ' + (res.grade === 'A' ? 'عالية' : (res.grade === 'B' ? 'متوسطة' : 'منخفضة')) + ' · ' + res.grade;
+    $('sigType').textContent = res.orderName + ' · ' + res.tf + ' · ' + res.modeLabel;
+    $('sigTrend').textContent = res.trendText + (res.score >= 2 ? ' ▲' : (res.score <= -2 ? ' ▼' : ''));
+    $('sigRR').textContent = '1 : ' + res.rr2;
+    $('sigSL').textContent = f(res.sl);
+    $('sigEntry').textContent = f(res.entry);
+    for (let i = 0; i < 4; i++) $('tp' + (i + 1)).textContent = f(res.tps[i]);
+    $('sigNote').textContent = 'التحليل: ' + res.trendText + '، ' +
+      (res.isMarket ? 'دخول فوري على السعر الحالي' : 'أمر معلّق بانتظار وصول السعر للمنطقة ' + f(res.entryLow) + ' - ' + f(res.entryHigh)) +
+      '. قوة الإعداد تقدير من قواعد التطبيق، وليست احتمال ربح.';
+    updateSigProgress();
+  }
+
+  function updateSigProgress() {
+    if (!sigRes || sigRes.side === 'wait' || !candles.length) return;
+    const price = candles[candles.length - 1].c;
+    const dir = sigRes.side === 'buy' ? 1 : -1;
+    for (let i = 0; i < 4; i++) {
+      const span = Math.abs(sigRes.tps[i] - sigRes.entry) || 1;
+      const frac = Math.max(0, Math.min(1, (price - sigRes.entry) * dir / span));
+      $('tpb' + (i + 1)).style.width = Math.round(frac * 100) + '%';
+    }
+  }
+
+  /* ===== تتبع حالة التوصيات + التنبيهات ===== */
+  function notifyChange(r, prev) {
+    let msg = null;
+    if (prev.s === 'pending' && r.state === 'active') msg = 'السعر وصل لمنطقة الدخول (' + (r.side === 'buy' ? 'شراء' : 'بيع') + ')';
+    else if (r.state === 'stopped') msg = 'توصية ' + (r.side === 'buy' ? 'الشراء' : 'البيع') + ' ضربت وقف الخسارة';
+    else if (r.best > prev.b) msg = 'توصية ' + (r.side === 'buy' ? 'الشراء' : 'البيع') + ' حققت الهدف ' + r.best;
+    else if (r.state === 'missed') msg = 'فاتت الفرصة: السعر ابتعد عن منطقة الدخول بدون تصحيح';
+    if (!msg) return;
+    const entryAlert = prev.s === 'pending' && r.state === 'active' && r.alertEntry;
+    if (S.alerts || entryAlert) alertNow(msg, entryAlert);
+  }
+
   function evalLog() {
     let changed = false;
     log.forEach(r => {
       if (r.closed) return;
+      const prev = { s: r.state, b: r.best };
       const arr = Data.cached(r.tf);
-      if (Engine.evaluate(r, arr)) changed = true;
+      if (Engine.evaluate(r, arr)) {
+        changed = true;
+        notifyChange(r, prev);
+      }
     });
-    if (changed) {
-      saveLog();
-      toast('تحديث بحالة إحدى التوصيات');
-    }
+    if (changed) saveLog();
     renderLog();
   }
 
@@ -174,6 +262,7 @@
     applyLiq();
     evalLog();
     updatePill();
+    updateSigProgress();
   }
 
   /* ===== جلب البيانات ===== */
@@ -334,7 +423,7 @@
 
   $('sheetClose').addEventListener('click', closeSheet);
   $('sheetBg').addEventListener('click', closeSheet);
-  $('sheetShow').addEventListener('click', closeSheet);
+  $('sheetShow').addEventListener('click', () => { closeSheet(); showView('viewChart'); });
 
   /* ===== المشاركة ===== */
   async function copyText(t) {
@@ -371,14 +460,24 @@
     toast(ok ? 'تم نسخ نص التوصية ✅' : 'تعذّر النسخ');
   }
   $('sheetShare').addEventListener('click', () => shareNow(sheetRes));
+  $('btnCopyTrade').addEventListener('click', () => shareNow(sigRes));
+  $('btnDetails').addEventListener('click', () => { if (sigRes) openSheet(sigRes); });
 
-  /* ===== زر التحليل ===== */
-  $('btnAnalyze').addEventListener('click', () => {
+  $('btnAlertEntry').addEventListener('click', () => {
+    if (!sigRes || sigRes.side === 'wait') return;
+    const rec = log.find(r => r.id === (sigRes.recId || 'r' + sigRes.ts));
+    if (!rec) { toast('التوصية مش موجودة بالسجل'); return; }
+    if (rec.closed || rec.state !== 'pending') { toast(rec.state === 'active' ? 'الصفقة مفعّلة أصلاً' : 'التوصية منتهية'); return; }
+    rec.alertEntry = true;
+    saveLog();
+    toast('تم تفعيل تنبيه الدخول. يعمل والتطبيق مفتوح');
+  });
+
+  /* ===== تشغيل التحليل ===== */
+  function runAnalysis(mode) {
     if (candles.length < 80) { toast('انتظر لحد ما تتحمل الشموع'); return; }
-    const mode = $('modeSelect').value;
     const res = Engine.analyze(candles, mode, Data.dayStats(), tf);
     lastRes = res;
-    $('btnLastRes').classList.remove('hidden');
 
     if (mode === 'liquidity' && !liqOn) setLiq(true);
 
@@ -386,19 +485,31 @@
     RChart.latest();
 
     if (res.side !== 'wait') {
-      const dup = log.some(r => !r.closed && r.side === res.side && r.tf === res.tf &&
+      const dup = log.find(r => !r.closed && r.side === res.side && r.tf === res.tf &&
         r.mode === res.mode && Math.abs(r.entry - res.entry) < 0.25 * res.atr);
-      if (!dup) {
-        log.unshift(Engine.makeRec(res));
+      if (dup) {
+        res.recId = dup.id;
+      } else {
+        const rec = Engine.makeRec(res);
+        res.recId = rec.id;
+        log.unshift(rec);
         saveLog();
         renderLog();
         updatePill();
       }
     }
+    showSig(res);
+    showView('viewChart');
     openSheet(res);
-  });
+  }
 
-  $('btnLastRes').addEventListener('click', () => { if (lastRes) openSheet(lastRes); });
+  $('btnGolden').addEventListener('click', () => runAnalysis('roky'));
+  $('btnSmart').addEventListener('click', () => runAnalysis($('modeSelect').value));
+  $('navGo').addEventListener('click', () => runAnalysis($('modeSelect').value));
+  $('navAnalysis').addEventListener('click', () => {
+    if (lastRes) { showView('viewChart'); openSheet(lastRes); }
+    else toast('اضغط على زر التحليل أول');
+  });
 
   $('btnClear').addEventListener('click', () => {
     RChart.setLayer('trade', []);
@@ -411,7 +522,7 @@
     updateSummary();
     const box = $('logList');
     if (!log.length) {
-      box.innerHTML = '<div class="hint">ما في توصيات بعد. اضغط "حلّل السوق وارسم" بشاشة الشارت.</div>';
+      box.innerHTML = '<div class="hint">ما في توصيات بعد. اضغط زر التحليل بالشاشة الرئيسية.</div>';
       return;
     }
     box.innerHTML = log.map(r => {
@@ -454,7 +565,7 @@
     RChart.setData(candles);
     RChart.setLayer('trade', []);
     lastRes = null;
-    $('btnLastRes').classList.add('hidden');
+    showSig(null);
     onData();
   }
 
@@ -474,15 +585,25 @@
   });
 
   /* ===== الإعدادات ===== */
-  $('btnSettings').addEventListener('click', () => {
+  function openSettings() {
     $('setSrc').value = S.src;
     $('setEvery').value = String(S.every);
     $('setEma').checked = !!S.ema;
     $('setDraw').checked = !!S.drawRec;
+    $('setAlert').checked = !!S.alerts;
     showSheet('setSheet', 'setBg');
-  });
+  }
+  $('btnSettings').addEventListener('click', openSettings);
+  $('navSettings').addEventListener('click', openSettings);
   $('setClose').addEventListener('click', () => hideSheet('setSheet', 'setBg'));
   $('setBg').addEventListener('click', () => hideSheet('setSheet', 'setBg'));
+
+  $('btnBell').addEventListener('click', () => {
+    S.alerts = !S.alerts;
+    saveS();
+    updateBell();
+    toast(S.alerts ? 'تم تشغيل التنبيهات (صوت واهتزاز)' : 'تم إيقاف التنبيهات');
+  });
 
   $('setSrc').addEventListener('change', () => {
     S.src = $('setSrc').value;
@@ -510,6 +631,11 @@
     saveS();
     if (!S.drawRec) RChart.setLayer('trade', []);
   });
+  $('setAlert').addEventListener('change', () => {
+    S.alerts = $('setAlert').checked;
+    saveS();
+    updateBell();
+  });
 
   /* ===== التشغيل ===== */
   Data.setPref(S.src);
@@ -518,7 +644,9 @@
   RChart.setTF(tf, Data.TF[tf].sec);
   setActiveTf();
   showHint();
+  updateBell();
   renderLog();
+  showSig(null);
   updateOffsetInfo();
   load(false);
   loadDaily();

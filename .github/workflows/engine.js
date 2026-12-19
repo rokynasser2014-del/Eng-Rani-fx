@@ -16,7 +16,7 @@ const Engine = (function () {
     swing:     { label: 'سوينغ',           k: 5, slMin: 1.0, slMax: 2.0, tp: [1.0, 2.0, 3.0, 4.5], unitDaily: 0.4,  zone: 'band' },
     reversal:  { label: 'مناطق انعكاس',    k: 3, slMin: 0.8, slMax: 2.0, tp: [1.0, 1.8, 2.6, 3.6], unitDaily: 0,    zone: 'band' },
     liquidity: { label: 'سيولة واختراقات', k: 3, slMin: 0.8, slMax: 2.0, tp: [1.0, 1.8, 2.6, 3.6], unitDaily: 0,    zone: 'band' },
-    roky:      { label: 'مدرسة ROKY',      k: 3, slMin: 0.8, slMax: 1.8, tp: [1.2, 2.2, 3.2, 4.5], unitDaily: 0,    zone: 'band' }
+    roky:      { label: 'مدرسة ROKY',      k: 3, slMin: 0.8, slMax: 1.3, tp: [1.2, 2.2, 3.2, 4.5], unitDaily: 0,    zone: 'band' }
   };
 
   /* ===== القمم والقيعان (Pivots) ===== */
@@ -170,6 +170,13 @@ const Engine = (function () {
     const dir = side === 'buy' ? 1 : -1;
     const sl = r2(entry - dir * d);
     const tps = M.tp.map(m => r2(entry + dir * m * u));
+
+    /* الأمر المعلّق: لا نخلي منطقة الدخول تتجاوز الهدف 1 */
+    if (!isMarket) {
+      const t1 = Math.abs(tps[0] - entry);
+      if (side === 'buy') eH = Math.min(eH, r2(entry + 0.6 * t1));
+      else eL = Math.max(eL, r2(entry - 0.6 * t1));
+    }
 
     return {
       isMarket: isMarket,
@@ -356,7 +363,7 @@ const Engine = (function () {
       side: side, zl: z.zl, zh: z.zh, anchor: anchor, why: why, conf: !!conf, aligned: true,
       check: function (b) {
         if (b.isMarket && !conf) return 'السعر داخل منطقة التصحيح لكن بدون تأكيد، انتظر شمعة رفض أو سحب سيولة';
-        if (b.rr2 < 1.8) return 'نسبة الربح للخسارة ضعيفة (' + b.rr2 + ' للهدف 2)، الصفقة غير مجدية حالياً';
+        if (b.rr2 < 1.6) return 'نسبة الربح للخسارة ضعيفة (' + b.rr2 + ' للهدف 2)، الصفقة غير مجدية حالياً';
         return null;
       }
     };
@@ -487,14 +494,14 @@ const Engine = (function () {
     if (res.side === 'wait') return out;
 
     const A = { t: T, dx: 0 }, B = { t: T, dx: 12 };
-    out.push({ k: 'box', p1: res.entry, p2: res.tps[3], c: '#00e676', a: 0.16, label: 'TARGETS', from: A, to: B, fit: true });
-    out.push({ k: 'box', p1: res.entry, p2: res.sl, c: '#ff1744', a: 0.2, label: 'STOP', from: A, to: B, fit: true });
-    out.push({ k: 'box', p1: res.entryLow, p2: res.entryHigh, c: '#f5c542', a: 0.3, label: 'ENTRY', from: A, to: B, fit: true });
+    out.push({ k: 'box', p1: res.entry, p2: res.tps[3], c: '#00e676', a: 0.16, from: A, to: B, fit: true });
+    out.push({ k: 'box', p1: res.entry, p2: res.sl, c: '#ff1744', a: 0.2, from: A, to: B, fit: true });
+    out.push({ k: 'box', p1: res.entryLow, p2: res.entryHigh, c: '#f5c542', a: 0.3, label: 'ENTRY ZONE\n' + f2(res.entryLow) + ' - ' + f2(res.entryHigh), from: A, to: B, fit: true });
 
-    out.push({ k: 'line', p: res.entry, c: '#f5c542', label: 'ENTRY ' + f2(res.entry), from: { t: T }, fit: true });
-    out.push({ k: 'line', p: res.sl, c: '#ff1744', label: 'SL ' + f2(res.sl), from: { t: T }, fit: true });
+    out.push({ k: 'line', p: res.entry, c: '#f5c542', label: 'ENTRY', tag: true, from: { t: T }, fit: true });
+    out.push({ k: 'line', p: res.sl, c: '#ff1744', label: 'SL', tag: true, from: { t: T }, fit: true });
     for (let i = 0; i < 4; i++) {
-      out.push({ k: 'line', p: res.tps[i], c: '#00e676', label: 'TP' + (i + 1) + ' ' + f2(res.tps[i]), from: { t: T }, fit: true });
+      out.push({ k: 'line', p: res.tps[i], c: '#00e676', label: 'TP' + (i + 1), tag: true, from: { t: T }, fit: true });
     }
 
     const pts = [{ t: T, dx: 0, p: res.price }];
@@ -512,6 +519,13 @@ const Engine = (function () {
     if (!c || c.length < 30) return out;
     const atr = Util.lastAtr(c, 14) || 1;
     const sw = swings(c, 3);
+
+    const price = c[c.length - 1].c;
+    let nearH = null, nearL = null;
+    unsweptHighs(c, sw.highs).forEach(h => { if (h.p > price && (!nearH || h.p < nearH.p)) nearH = h; });
+    unsweptLows(c, sw.lows).forEach(l => { if (l.p < price && (!nearL || l.p > nearL.p)) nearL = l; });
+    if (nearH) out.push({ k: 'box', p1: nearH.p, p2: nearH.p + 0.5 * atr, c: '#b388ff', a: 0.14, label: 'BSL · Liquidity Hunter', from: { t: nearH.t } });
+    if (nearL) out.push({ k: 'box', p1: nearL.p, p2: nearL.p - 0.5 * atr, c: '#b388ff', a: 0.14, label: 'SSL · Liquidity Hunter', from: { t: nearL.t } });
 
     unsweptHighs(c, sw.highs).slice(-3).forEach(h => {
       const p = r2(h.p + 0.1 * atr);
@@ -561,7 +575,9 @@ const Engine = (function () {
           rec.state = 'active';
           changed = true;
         } else {
-          const run = buy ? k.h >= rec.tps[0] : k.l <= rec.tps[0];
+          /* فاتت: السعر ابتعد عن منطقة الدخول بمسافة الوقف (بعد أبعد من السعر وقت التوصية والهدف 1) بدون تصحيح */
+          const base = buy ? Math.max(rec.price, rec.tps[0]) : Math.min(rec.price, rec.tps[0]);
+          const run = buy ? k.h >= base + rec.risk : k.l <= base - rec.risk;
           if (run) { rec.state = 'missed'; rec.closed = true; changed = true; break; }
           if (k.t - rec.ts > 86400000) { rec.state = 'expired'; rec.closed = true; changed = true; break; }
           continue;
@@ -594,7 +610,7 @@ const Engine = (function () {
         return rec.best > 0
           ? { text: 'حققت الهدف ' + rec.best + ' ثم ضربت الوقف', cls: 'st-sl' }
           : { text: 'ضربت وقف الخسارة ❌', cls: 'st-sl' };
-      case 'missed': return { text: 'فاتت: السعر راح للهدف بدون ما يلمس الدخول', cls: 'st-cancel' };
+      case 'missed': return { text: 'فاتت: السعر ابتعد عن منطقة الدخول بدون تصحيح', cls: 'st-cancel' };
       case 'expired': return { text: 'انتهت صلاحيتها (24 ساعة بدون دخول)', cls: 'st-cancel' };
     }
     return { text: '', cls: '' };

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#050507">
   <title>Eng. Rani FX</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -11,34 +11,82 @@
 <div id="errBar" class="hidden"></div>
 <div id="app">
 
+  <!-- ===== الرأس ===== -->
   <header id="top">
-    <div class="left">
-      <button id="btnSettings" class="gear" aria-label="الإعدادات">⚙️</button>
-      <div class="brand">Eng. Rani <span>FX</span> <small>XAUUSD</small></div>
+    <div class="hbtns">
+      <button id="btnBell" class="ibtn" aria-label="التنبيهات">🔔<i id="bellDot"></i></button>
+      <button id="btnSettings" class="ibtn" aria-label="الإعدادات">☰</button>
     </div>
-    <div class="priceBox">
-      <div id="livePrice">--</div>
-      <div id="liveChange">--</div>
+    <div class="logo">
+      <div class="logoMark">R</div>
+      <div class="logoTxt">
+        <div class="logoName">Eng. Rani <span>FX</span></div>
+        <div class="logoSub">تحليل الذهب بقواعد دقيقة</div>
+      </div>
     </div>
   </header>
 
-  <div id="srcLine">المصدر: <span id="srcName">جاري التحميل...</span> · آخر تحديث: <span id="updTime">--</span></div>
-
-  <nav id="tabs">
-    <button class="tab active" data-view="viewChart">📈 الشارت</button>
-    <button class="tab" data-view="viewMonitor">📊 المتابعة</button>
-  </nav>
-
-  <!-- ===== شاشة الشارت ===== -->
+  <!-- ===== شاشة الرئيسية ===== -->
   <section id="viewChart" class="view active">
 
+    <div class="priceCard">
+      <div class="pcRight">
+        <div class="pcTop">
+          <div class="pcIcon">🪙</div>
+          <div>
+            <div class="pcSym">XAUUSD</div>
+            <div class="pcName">الذهب / دولار أمريكي</div>
+            <span class="live">● مباشر</span>
+          </div>
+        </div>
+        <div class="pcPrice"><span id="livePrice">--</span></div>
+        <div id="liveChange">--</div>
+      </div>
+      <div class="pcLeft">
+        <div class="mini"><span>أعلى سعر</span><b id="dayHigh">--</b></div>
+        <div class="mini"><span>أدنى سعر</span><b id="dayLow">--</b></div>
+        <div class="upd">آخر تحديث: <span id="updTime">--</span></div>
+      </div>
+    </div>
+    <div id="srcLine"><span id="srcName">جاري التحميل...</span></div>
+
+    <div class="lbl">الإطار الزمني</div>
     <div id="tfBar">
       <button class="tf" data-tf="M1">M1</button>
       <button class="tf" data-tf="M5">M5</button>
       <button class="tf" data-tf="M15">M15</button>
       <button class="tf" data-tf="M30">M30</button>
       <button class="tf" data-tf="H1">H1</button>
+      <button class="tf" data-tf="H4">H4</button>
     </div>
+
+    <div id="featRow">
+      <button id="btnGolden" class="feat">
+        <span class="fi">👑</span>
+        <span class="ft"><b>الدخول الذهبي</b><small>ROKY PRO</small></span>
+      </button>
+      <button id="btnLiq" class="feat toggle">
+        <span class="fi">🧲</span>
+        <span class="ft"><b>صائد السيولة</b><small>Liquidity</small></span>
+      </button>
+      <button id="btnSmart" class="feat hot">
+        <span class="fi">📊</span>
+        <span class="ft"><b>تحليل شامل</b><small>Auto ✓</small></span>
+      </button>
+    </div>
+
+    <div class="row">
+      <select id="modeSelect">
+        <option value="full">نمط التحليل: شامل</option>
+        <option value="scalp">نمط التحليل: سكالب</option>
+        <option value="daily">نمط التحليل: يومي</option>
+        <option value="swing">نمط التحليل: سوينغ</option>
+        <option value="reversal">نمط التحليل: مناطق انعكاس</option>
+        <option value="liquidity">نمط التحليل: سيولة واختراقات</option>
+        <option value="roky">نمط التحليل: مدرسة ROKY</option>
+      </select>
+    </div>
+    <div id="modeHint" class="hint"></div>
 
     <div id="chartWrap">
       <canvas id="chartCanvas"></canvas>
@@ -50,8 +98,8 @@
       <button id="btnZoomOut" class="small">－</button>
       <button id="btnLatest" class="small">⟲ آخر شمعة</button>
       <button id="btnFull" class="small">⛶ تكبير</button>
-      <button id="btnLiq" class="small toggle">🎯 صياد السيولة</button>
       <button id="btnDraw" class="small toggle">✏️ رسم</button>
+      <button id="btnClear" class="small">مسح التوصية</button>
     </div>
 
     <div id="drawBar" class="hidden">
@@ -65,32 +113,52 @@
     <div id="drawHint" class="hint hidden"></div>
 
     <div id="liqNote" class="note hidden">
-      ⚠️ خطوط السيولة مستنتجة من حركة السعر (القمم والقيعان)، وليست بيانات أوامر حقيقية من السوق.
+      ⚠️ خطوط ومناطق السيولة مستنتجة من حركة السعر (القمم والقيعان)، وليست بيانات أوامر حقيقية من السوق.
       <br>BSL = سيولة فوق القمم · SSL = سيولة تحت القيعان · D = اليوم · Y = أمس
     </div>
 
-    <div class="row">
-      <select id="modeSelect">
-        <option value="full">شامل</option>
-        <option value="scalp">سكالب</option>
-        <option value="daily">يومي</option>
-        <option value="swing">سوينغ</option>
-        <option value="reversal">مناطق انعكاس</option>
-        <option value="liquidity">سيولة واختراقات</option>
-        <option value="roky">مدرسة ROKY</option>
-      </select>
-    </div>
-    <div id="modeHint" class="hint"></div>
+    <!-- ===== بطاقة الإشارة ===== -->
+    <div id="sigCard" class="card sig">
+      <div id="sigEmpty" class="sigEmpty">اضغط على أحد أزرار التحليل أو الزر الذهبي بالأسفل لتظهر التوصية هنا.</div>
+      <div id="sigFull" class="hidden">
+        <div class="sigHead">
+          <div class="gaugeBox">
+            <div id="sigGauge" class="gauge"><div class="gaugeIn"><b id="sigScore">--</b></div></div>
+            <div class="gaugeLbl">قوة الإعداد</div>
+          </div>
+          <div class="sigBadges">
+            <div id="sigBadge" class="sigBadge buy">إشارة شراء</div>
+            <div id="sigConf" class="sigConf">ثقة متوسطة</div>
+            <div id="sigType" class="sigType">--</div>
+          </div>
+        </div>
 
-    <div class="row two">
-      <button id="btnAnalyze" class="primary">🔍 حلّل السوق وارسم</button>
-      <button id="btnClear" class="secondary">مسح الرسم</button>
+        <div class="tiles4">
+          <div class="tile"><span>الاتجاه</span><b id="sigTrend">--</b></div>
+          <div class="tile"><span>العائد / المخاطرة</span><b id="sigRR">--</b></div>
+          <div class="tile sl"><span>وقف الخسارة</span><b id="sigSL">--</b></div>
+          <div class="tile en"><span>الدخول</span><b id="sigEntry">--</b></div>
+        </div>
+
+        <div class="tiles4">
+          <div class="tile tp"><span>TP1</span><b id="tp1">--</b><i><u id="tpb1"></u></i></div>
+          <div class="tile tp"><span>TP2</span><b id="tp2">--</b><i><u id="tpb2"></u></i></div>
+          <div class="tile tp"><span>TP3</span><b id="tp3">--</b><i><u id="tpb3"></u></i></div>
+          <div class="tile tp"><span>TP4</span><b id="tp4">--</b><i><u id="tpb4"></u></i></div>
+        </div>
+
+        <div class="row two">
+          <button id="btnCopyTrade" class="primary">⚡ نسخ الصفقة</button>
+          <button id="btnAlertEntry" class="secondary">🔔 تنبيه عند الدخول</button>
+        </div>
+        <div id="sigNote" class="sigNote"></div>
+        <button id="btnDetails" class="link">عرض التفاصيل ‹</button>
+      </div>
     </div>
-    <button id="btnLastRes" class="secondary wide hidden">📄 عرض آخر تحليل</button>
 
   </section>
 
-  <!-- ===== شاشة المتابعة ===== -->
+  <!-- ===== شاشة الإشارات والمتابعة ===== -->
   <section id="viewMonitor" class="view">
 
     <div class="card">
@@ -139,6 +207,15 @@
   <div id="toast"></div>
 </div>
 
+<!-- ===== شريط التنقل السفلي ===== -->
+<nav id="bottomNav">
+  <button id="navSettings" class="nv"><span>⚙️</span>الإعدادات</button>
+  <button id="navSignals" class="nv"><span>🎯</span>الإشارات</button>
+  <button id="navGo" class="nvGo" aria-label="حلّل الآن">📊</button>
+  <button id="navAnalysis" class="nv"><span>📈</span>التحليل</button>
+  <button id="navHome" class="nv on"><span>🏠</span>الرئيسية</button>
+</nav>
+
 <!-- ===== نافذة نتيجة التحليل ===== -->
 <div id="sheetBg" class="sheetBg hidden"></div>
 <div id="sheet" class="sheet hidden">
@@ -186,7 +263,11 @@
     <label for="setDraw">رسم التوصية على الشارت</label>
     <input id="setDraw" type="checkbox" class="chk">
   </div>
-  <div class="hint">Eng. Rani FX · الإصدار 2.0. التحليل كله قواعد حسابية داخل التطبيق، بدون ذكاء اصطناعي وبدون خادم.</div>
+  <div class="setRow">
+    <label for="setAlert">تنبيهات صوت واهتزاز (والتطبيق مفتوح)</label>
+    <input id="setAlert" type="checkbox" class="chk">
+  </div>
+  <div class="hint">Eng. Rani FX · الإصدار 3.0. التحليل كله قواعد حسابية داخل التطبيق، بدون ذكاء اصطناعي وبدون خادم.</div>
 </div>
 
 <script src="data.js"></script>

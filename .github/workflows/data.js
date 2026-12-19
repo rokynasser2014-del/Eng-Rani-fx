@@ -73,7 +73,8 @@ const Data = (function () {
     M5:  { yi: '5m',  yr: '5d',  bi: '5m',  sec: 300,  keep: 500 },
     M15: { yi: '15m', yr: '5d',  bi: '15m', sec: 900,  keep: 450 },
     M30: { yi: '30m', yr: '1mo', bi: '30m', sec: 1800, keep: 450 },
-    H1:  { yi: '60m', yr: '1mo', bi: '1h',  sec: 3600, keep: 450 }
+    H1:  { yi: '60m', yr: '1mo', bi: '1h',  sec: 3600, keep: 450 },
+    H4:  { yi: '60m', yr: '3mo', bi: '4h',  sec: 14400, keep: 450, agg: 4 }
   };
 
   const HDR = {
@@ -196,6 +197,26 @@ const Data = (function () {
     throw lastErr;
   }
 
+  /* تجميع شموع الساعة إلى شموع 4 ساعات (Yahoo ما عنده H4 جاهز) */
+  function resample(arr, hours) {
+    const ms = hours * 3600000;
+    const out = [];
+    let cur = null;
+    for (const c of arr) {
+      const k = Math.floor(c.t / ms) * ms;
+      if (!cur || cur.t !== k) {
+        if (cur) out.push(cur);
+        cur = { t: k, o: c.o, h: c.h, l: c.l, c: c.c };
+      } else {
+        if (c.h > cur.h) cur.h = c.h;
+        if (c.l < cur.l) cur.l = c.l;
+        cur.c = c.c;
+      }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
   /* جلب شموع فريم معين، بيرجع الشموع بعد تطبيق فرق المنصة */
   async function fetchCandles(tf) {
     const cfg = TF[tf];
@@ -205,6 +226,7 @@ const Data = (function () {
         arr = (s === 'yahoo')
           ? await yahooCandles(cfg.yi, cfg.yr, 20)
           : await binanceCandles(cfg.bi, 500);
+        if (s === 'yahoo' && cfg.agg) arr = resample(arr, cfg.agg);
         used = s;
         break;
       } catch (e) {
