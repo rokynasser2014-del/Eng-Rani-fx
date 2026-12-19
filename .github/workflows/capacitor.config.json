@@ -1,0 +1,11 @@
+{
+  "appId": "com.roky.gold",
+  "appName": "Eng. Rani FX",
+  "webDir": "www",
+  "backgroundColor": "#000000",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

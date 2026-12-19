@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Eng. Rani FX</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="errBar" class="hidden"></div>
+<div id="app">
+
+  <header id="top">
+    <div class="left">
+      <button id="btnSettings" class="gear" aria-label="الإعدادات">⚙️</button>
+      <div class="brand">Eng. Rani <span>FX</span> <small>XAUUSD</small></div>
+    </div>
+    <div class="priceBox">
+      <div id="livePrice">--</div>
+      <div id="liveChange">--</div>
+    </div>
+  </header>
+
+  <div id="srcLine">المصدر: <span id="srcName">جاري التحميل...</span> · آخر تحديث: <span id="updTime">--</span></div>
+
+  <nav id="tabs">
+    <button class="tab active" data-view="viewChart">📈 الشارت</button>
+    <button class="tab" data-view="viewMonitor">📊 المتابعة</button>
+  </nav>
+
+  <!-- ===== شاشة الشارت ===== -->
+  <section id="viewChart" class="view active">
+
+    <div id="tfBar">
+      <button class="tf" data-tf="M1">M1</button>
+      <button class="tf" data-tf="M5">M5</button>
+      <button class="tf" data-tf="M15">M15</button>
+      <button class="tf" data-tf="M30">M30</button>
+      <button class="tf" data-tf="H1">H1</button>
+    </div>
+
+    <div id="chartWrap">
+      <canvas id="chartCanvas"></canvas>
+      <div id="pill" class="hidden"></div>
+    </div>
+
+    <div id="chartTools">
+      <button id="btnZoomIn" class="small">＋</button>
+      <button id="btnZoomOut" class="small">－</button>
+      <button id="btnLatest" class="small">⟲ آخر شمعة</button>
+      <button id="btnFull" class="small">⛶ تكبير</button>
+      <button id="btnLiq" class="small toggle">🎯 صياد السيولة</button>
+      <button id="btnDraw" class="small toggle">✏️ رسم</button>
+    </div>
+
+    <div id="drawBar" class="hidden">
+      <button class="dt" data-tool="h">— أفقي</button>
+      <button class="dt" data-tool="t">╱ ترند</button>
+      <button class="dt" data-tool="r">▭ مستطيل</button>
+      <button class="dt" data-tool="f">≡ فيبو</button>
+      <button id="btnUndo" class="dt">↩ تراجع</button>
+      <button id="btnClearDraw" class="dt">🗑 مسح</button>
+    </div>
+    <div id="drawHint" class="hint hidden"></div>
+
+    <div id="liqNote" class="note hidden">
+      ⚠️ خطوط السيولة مستنتجة من حركة السعر (القمم والقيعان)، وليست بيانات أوامر حقيقية من السوق.
+      <br>BSL = سيولة فوق القمم · SSL = سيولة تحت القيعان · D = اليوم · Y = أمس
+    </div>
+
+    <div class="row">
+      <select id="modeSelect">
+        <option value="full">شامل</option>
+        <option value="scalp">سكالب</option>
+        <option value="daily">يومي</option>
+        <option value="swing">سوينغ</option>
+        <option value="reversal">مناطق انعكاس</option>
+        <option value="liquidity">سيولة واختراقات</option>
+        <option value="roky">مدرسة ROKY</option>
+      </select>
+    </div>
+    <div id="modeHint" class="hint"></div>
+
+    <div class="row two">
+      <button id="btnAnalyze" class="primary">🔍 حلّل السوق وارسم</button>
+      <button id="btnClear" class="secondary">مسح الرسم</button>
+    </div>
+    <button id="btnLastRes" class="secondary wide hidden">📄 عرض آخر تحليل</button>
+
+  </section>
+
+  <!-- ===== شاشة المتابعة ===== -->
+  <section id="viewMonitor" class="view">
+
+    <div class="card">
+      <div class="cardTitle">أرقام اليوم</div>
+      <div class="grid2">
+        <div class="stat"><span>أعلى اليوم</span><b id="statTodayHigh">--</b></div>
+        <div class="stat"><span>أدنى اليوم</span><b id="statTodayLow">--</b></div>
+        <div class="stat"><span>قمة أمس</span><b id="statYHigh">--</b></div>
+        <div class="stat"><span>قاع أمس</span><b id="statYLow">--</b></div>
+        <div class="stat"><span>ATR (الفريم الحالي)</span><b id="statAtr">--</b></div>
+        <div class="stat"><span>ATR (يومي)</span><b id="statDailyAtr">--</b></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cardTitle">أداء التوصيات</div>
+      <div class="grid2">
+        <div class="stat"><span>إجمالي التوصيات</span><b id="sumTotal">0</b></div>
+        <div class="stat"><span>مفتوحة الآن</span><b id="sumOpen">0</b></div>
+        <div class="stat"><span>رابحة</span><b id="sumWin" class="g">0</b></div>
+        <div class="stat"><span>خاسرة</span><b id="sumLoss" class="r">0</b></div>
+      </div>
+      <div class="hint">نسبة النجاح: <b id="sumRate">--</b> (من التوصيات المنتهية فقط). هي نتائج افتراضية من حركة السعر، وليست صفقات حقيقية.</div>
+    </div>
+
+    <div class="card">
+      <div class="cardTitle">ضبط الفرق مع منصتك</div>
+      <div class="hint">سعر الشارت من عقود الذهب الآجلة، وممكن يختلف عن منصتك. اكتب سعر الذهب الحالي من منصتك والتطبيق بيعدّل كل الأسعار لتطابقها.</div>
+      <div class="row two">
+        <input id="platformPrice" type="number" inputmode="decimal" step="0.01" placeholder="سعر منصتي الحالي">
+        <button id="btnOffset" class="secondary">اضبط</button>
+      </div>
+      <div id="offsetInfo" class="hint">الفرق الحالي: 0.00</div>
+      <button id="btnOffsetReset" class="secondary wide">إلغاء الضبط</button>
+    </div>
+
+    <div class="card">
+      <div class="cardTitle">سجل التوصيات</div>
+      <div id="logList"></div>
+      <button id="btnClearLog" class="secondary wide">مسح السجل</button>
+    </div>
+
+  </section>
+
+  <div id="footer">Eng. Rani FX · تحليل آلي بقواعد حسابية، وليس نصيحة مالية. التداول فيه مخاطرة.</div>
+  <div id="toast"></div>
+</div>
+
+<!-- ===== نافذة نتيجة التحليل ===== -->
+<div id="sheetBg" class="sheetBg hidden"></div>
+<div id="sheet" class="sheet hidden">
+  <div class="sheetHead">
+    <button id="sheetClose" class="x">✕</button>
+    <div class="sheetTitle">نتيجة التحليل</div>
+  </div>
+  <div id="sheetBody"></div>
+  <div class="row two">
+    <button id="sheetShow" class="primary">عرض على الشارت</button>
+    <button id="sheetShare" class="secondary">مشاركة</button>
+  </div>
+</div>
+
+<!-- ===== نافذة الإعدادات ===== -->
+<div id="setBg" class="sheetBg hidden"></div>
+<div id="setSheet" class="sheet hidden">
+  <div class="sheetHead">
+    <button id="setClose" class="x">✕</button>
+    <div class="sheetTitle">الإعدادات</div>
+  </div>
+
+  <div class="setRow">
+    <label for="setSrc">مصدر الأسعار</label>
+    <select id="setSrc">
+      <option value="yahoo">Yahoo Finance · GC=F</option>
+      <option value="binance">Binance · PAXG</option>
+    </select>
+  </div>
+  <div class="setRow">
+    <label for="setEvery">تحديث السعر كل</label>
+    <select id="setEvery">
+      <option value="5">5 ثواني</option>
+      <option value="10">10 ثواني</option>
+      <option value="15">15 ثانية</option>
+      <option value="30">30 ثانية</option>
+      <option value="60">دقيقة</option>
+    </select>
+  </div>
+  <div class="setRow">
+    <label for="setEma">إظهار خطوط EMA</label>
+    <input id="setEma" type="checkbox" class="chk">
+  </div>
+  <div class="setRow">
+    <label for="setDraw">رسم التوصية على الشارت</label>
+    <input id="setDraw" type="checkbox" class="chk">
+  </div>
+  <div class="hint">Eng. Rani FX · الإصدار 2.0. التحليل كله قواعد حسابية داخل التطبيق، بدون ذكاء اصطناعي وبدون خادم.</div>
+</div>
+
+<script src="data.js"></script>
+<script src="chart.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
