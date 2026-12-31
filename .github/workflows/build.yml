@@ -47,6 +47,11 @@ jobs:
       - name: Sync web files
         run: npx cap sync android
 
+      - name: Install ImageMagick
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+
       - name: Apply custom app icon
         run: |
           if [ -f icon.png ]; then
